@@ -17,26 +17,23 @@
 
 ## 快速启动
 
-需要 Docker 和 Docker Compose v2。以下命令适用于 Linux、macOS 的 Bash 或 WSL。在项目根目录首次执行，已有 `.env` 时请保留原配置。
+安装 Docker、Docker Compose v2 和 OpenSSL。在 Linux、macOS 的 Bash 或 WSL 中进入项目目录，执行
 
 ```bash
-umask 077
-(
-  set -C
-  {
-    printf 'STUDIO_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-    printf 'STUDIO_RUNTIME_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-    printf 'STUDIO_PORT=18080\nSTUDIO_SECURE_COOKIE=0\n'
-  } > .env
-)
-docker compose -p narrative-studio-demo config --quiet
-docker compose -p narrative-studio-demo up -d --build --wait
-curl -fsS http://127.0.0.1:18080/api/health
+bash scripts/install.sh
 ```
 
-打开 http://127.0.0.1:18080/ 注册账户。创建作品后，可以新建章节，或导入 [原创示例文稿](examples/harbor-sample.md)。
+脚本会生成独立的配置和随机密钥，构建并启动服务。默认打开 http://127.0.0.1:18080/，选择“初次设置管理员”，输入安装时显示的初始化令牌并创建账户。非交互执行时，请从受保护的 `.env` 读取 `STUDIO_SETUP_TOKEN`。管理员登录后，可在作品列表或工作台打开“模型配置”，进入向导，填写、测试并保存聊天和向量服务。未配置模型也可以使用编辑功能。
 
-本地 HTTP 使用 `STUDIO_SECURE_COOKIE=0`。正式部署应使用 HTTPS 和 Secure Cookie。启动前检查端口和 Compose 项目名，避免与已有实例冲突。停止服务可运行 `docker compose -p narrative-studio-demo stop`。
+端口或项目名已被占用时，可指定独立名称和端口
+
+```bash
+bash scripts/install.sh --project my-narrative-public --port 18081
+```
+
+脚本不会覆盖已有部署。已有实例升级请先阅读 [部署、备份与恢复](docs/deployment.md)。本地 HTTP 使用非 Secure Cookie，正式部署需要 HTTPS。创建作品后，可以新建章节，或导入 [原创示例文稿](examples/harbor-sample.md)。
+
+更多下载、账户设置、创作与故障处理步骤见 [从安装到开始创作](docs/getting-started.md)。Windows 用户可通过 WSL 使用安装脚本。
 
 ## 文档
 

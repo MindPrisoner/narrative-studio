@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
+from app import model_settings
 from app.auth import current_user
 from app.db import get_db
 from app.documents import plain_text, validate_doc
@@ -344,7 +345,13 @@ def stream(work_id: ItemId, run_id: ItemId, user: Author, db: DB, request: Reque
         db.flush()
         start = True
     if run.status == "running":
-        content = jobs.events(run.id, runner.snapshot(run), start=start, started_at=run.updated_at)
+        content = jobs.events(
+            run.id,
+            runner.snapshot(run),
+            start=start,
+            started_at=run.updated_at,
+            settings=model_settings.current(),
+        )
     else:
         content = iter([runner.event("done", runner.snapshot(run))])
     return StreamingResponse(

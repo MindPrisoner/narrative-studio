@@ -10,7 +10,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.embedding
-    image: narrative-studio-embedding:local
+    image: ${STUDIO_EMBEDDING_IMAGE:-narrative-studio-embedding:local}
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

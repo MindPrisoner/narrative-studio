@@ -2,10 +2,11 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, BarChart3, BookOpen, BookText, ChevronRight, FilePlus, FolderPlus, GripVertical, ListOrdered, LogOut, Menu, Network,
-  Pencil, Plus, Search, Sparkles, Trash2, Upload, X,
+  Pencil, Plus, Search, Settings, Sparkles, Trash2, Upload, X,
 } from 'lucide-react'
 import { api, ApiError, message, type Chapter, type ChapterSummary, type User, type Volume, type Work } from './api'
 import { Dialog, Field, Form } from './common'
+import { ModelSettings } from './ModelSettings'
 import { chapterKey, readSetting, workspaceKey, writeSetting } from './storage'
 import type { EditorHandle, QuickRole } from './Manuscript'
 import { clampSidebar, SidebarResizer } from './SidebarResizer'
@@ -49,6 +50,11 @@ function StudioArtwork() {
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [register, setRegister] = useState(false)
+  const [setup, setSetup] = useState(false)
+  const [setupAvailable, setSetupAvailable] = useState(false)
+  useEffect(() => {
+    api<{ available: boolean }>('setup/status').then(result => setSetupAvailable(result.available)).catch(() => {})
+  }, [])
   return <main className="login">
     <div className="loginStory">
       <Brand />
@@ -61,16 +67,20 @@ function Login({ onLogin }: { onLogin: (user: User) => void }) {
     </div>
     <section>
       <span className="eyebrow">NARRATIVE STUDIO</span>
-      <h1>{register ? '创建账户' : '登录工作室'}</h1>
-      <p className="subtle">{register ? '创建账户，开启你的私人创作空间。' : '欢迎回来，继续你的创作。'}</p>
-      <Form key={String(register)} action={register ? '注册并登录' : '登录'} submit={async values => {
-        onLogin(await api<User>('auth/' + (register ? 'register' : 'login'), 'POST', Object.fromEntries(values)))
+      <h1>{setup ? '设置工作室管理员' : register ? '创建账户' : '登录工作室'}</h1>
+      <p className="subtle">{setup ? '使用安装时生成的初始化令牌创建或提升管理员账户。' : register ? '创建账户，开启你的私人创作空间。' : '欢迎回来，继续你的创作。'}</p>
+      <Form key={String(register) + String(setup)} action={setup ? '创建管理员并登录' : register ? '注册并登录' : '登录'} submit={async values => {
+        onLogin(await api<User>(setup ? 'setup/admin' : 'auth/' + (register ? 'register' : 'login'), 'POST', Object.fromEntries(values)))
       }}>
         <label>用户名<input name="username" required minLength={2} maxLength={64} autoComplete="username" /></label>
         <label>密码<input name="password" type="password" required minLength={10} maxLength={128}
-          autoComplete={register ? 'new-password' : 'current-password'} placeholder="至少 10 个字符" /></label>
+          autoComplete={register || setup ? 'new-password' : 'current-password'} placeholder="至少 10 个字符" /></label>
+        {setup && <label>初始化令牌<input name="token" type="password" required minLength={64} maxLength={64} autoComplete="off" /></label>}
       </Form>
-      <button onClick={() => setRegister(!register)}>{register ? '已有账户，登录' : '注册新账户'}</button>
+      {setup ? <button onClick={() => setSetup(false)}>返回登录</button> : <>
+        <button onClick={() => setRegister(!register)}>{register ? '已有账户，登录' : '注册新账户'}</button>
+        {setupAvailable && !register && <button onClick={() => setSetup(true)}>初次设置管理员</button>}
+      </>}
     </section>
   </main>
 }
@@ -154,7 +164,9 @@ function Library({ open }: { open: (work: Work) => void }) {
 }
 
 type Tab = 'write' | 'world' | 'ai' | 'stats'
-function Studio({ initial, leave, userId }: { initial: Work; leave: () => void; userId: number }) {
+function Studio({ initial, leave, userId, openSettings, settingsEpoch }: {
+  initial: Work; leave: () => void; userId: number; openSettings?: () => void; settingsEpoch: number
+}) {
   const [work, setWork] = useState(initial)
   const readonly = !work.is_owner
   const path = 'works/' + work.id
@@ -329,6 +341,7 @@ function Studio({ initial, leave, userId }: { initial: Work; leave: () => void; 
       </button>}
       <nav>{tools.filter(([key]) => !readonly || key !== 'ai').map(([key, icon, name]) => <button key={key} disabled={busy} className={key === tab ? 'active' : ''}
         onClick={() => navigate(() => { setReviewSelection(''); setMemoryText(''); setQuickRole(undefined); setTab(key) })}>{icon}{name}</button>)}</nav>
+      {openSettings && <button title="模型配置" aria-label="模型配置" onClick={openSettings}><Settings /></button>}
     </header>
     {error && <div className="notice" role="alert">{error}<button onClick={() => setError('')}><X /></button></div>}
     <div className="workspace" inert={busy}>
@@ -382,6 +395,7 @@ function Studio({ initial, leave, userId }: { initial: Work; leave: () => void; 
               <button aria-label="收起助手侧边栏" onClick={() => setAssistantOpen(false)}><X /></button></header>
             <div className="assistantSidebarBody">
               <Assistant key={assistantLaunch} compact path={path} chapter={chapter} chapters={chapters}
+                openSettings={openSettings} settingsEpoch={settingsEpoch}
                 reviewSelection={reviewSelection} quickRole={quickRole} memoryText={memoryText} initialPrompt={assistantPrompt}
                 prepare={prepareEditor} guard={guardEditor} updated={assistantUpdated}
                 openChapter={id => navigate(() => select(id))} />
@@ -394,6 +408,7 @@ function Studio({ initial, leave, userId }: { initial: Work; leave: () => void; 
         {tab === 'world' && <World readonly={readonly} path={path} chapters={chapters} openChapter={id => navigate(() => select(id))} />}
         {tab === 'stats' && <Statistics path={path} userId={userId} workId={work.id} />}
         {tab === 'ai' && <Assistant path={path} chapter={chapter} chapters={chapters} reviewSelection={reviewSelection} quickRole={quickRole} memoryText={memoryText}
+          openSettings={openSettings} settingsEpoch={settingsEpoch}
           openChapter={id => navigate(() => select(id))}
           updated={assistantUpdated} />}
         </Suspense>
@@ -438,6 +453,8 @@ function App() {
   const [user, setUser] = useState<User | null>()
   const [work, setWork] = useState<Work>()
   const [error, setError] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsEpoch, setSettingsEpoch] = useState(0)
   useEffect(() => {
     api<User>('auth/me').then(async current => {
       const id = Number(readSetting(workspaceKey(current.id)))
@@ -454,18 +471,23 @@ function App() {
   if (error) return <div className="empty"><p role="alert">{error}</p><button onClick={() => location.reload()}>重试</button></div>
   if (user === undefined) return <div className="empty">正在连接工作室…</div>
   if (!user) return <Login onLogin={setUser} />
-  if (work && user) return <Studio initial={work} userId={user.id} leave={() => {
+  const openSettings = user.is_admin ? () => setSettingsOpen(true) : undefined
+  const settings = settingsOpen && user.is_admin && <ModelSettings close={() => setSettingsOpen(false)}
+    saved={() => setSettingsEpoch(value => value + 1)} />
+  if (work && user) return <><Studio initial={work} userId={user.id} openSettings={openSettings} settingsEpoch={settingsEpoch} leave={() => {
     writeSetting(workspaceKey(user.id), null)
     setWork(undefined)
-  }} />
+  }} />{settings}</>
   return <>
     <header className="top"><Brand /><span>{user.username}</span>
+      {openSettings && <button onClick={openSettings}><Settings />模型配置</button>}
       <button onClick={() => api('auth/logout', 'POST').then(() => setUser(null)).catch(e => setError(message(e)))}><LogOut />退出</button>
     </header>
     <Library open={item => {
       writeSetting(workspaceKey(user.id), String(item.id))
       setWork(item)
     }} />
+    {settings}
   </>
 }
 

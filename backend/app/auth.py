@@ -38,6 +38,10 @@ class Profile(BaseModel):
     username: str
 
 
+class SessionProfile(Profile):
+    is_admin: bool = False
+
+
 def digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -75,7 +79,7 @@ def start_session(db: Session, user: User, response: Response, previous: str) ->
     return user
 
 
-@router.post("/register", response_model=Profile)
+@router.post("/register", response_model=SessionProfile, response_model_exclude_defaults=True)
 def register(
     payload: Credentials,
     response: Response,
@@ -91,7 +95,7 @@ def register(
     return start_session(db, user, response, previous)
 
 
-@router.post("/login", response_model=Profile)
+@router.post("/login", response_model=SessionProfile, response_model_exclude_defaults=True)
 def login(
     payload: Credentials,
     response: Response,
@@ -108,7 +112,7 @@ def login(
     return start_session(db, user, response, previous)
 
 
-@router.get("/me", response_model=Profile)
+@router.get("/me", response_model=SessionProfile, response_model_exclude_defaults=True)
 def me(user: Annotated[User, Depends(current_user)]):
     return user
 

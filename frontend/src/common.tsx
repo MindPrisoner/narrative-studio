@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { message } from './api'
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, close, children, className }: {
+  title: string; close: () => void; children: ReactNode; className?: string
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
-  return <dialog ref={ref} onCancel={close}>
+  return <dialog ref={ref} aria-label={title} className={className} onCancel={event => { event.preventDefault(); close() }}>
     <header><h2>{title}</h2><button type="button" aria-label="关闭" onClick={close}><X /></button></header>
     {children}
   </dialog>

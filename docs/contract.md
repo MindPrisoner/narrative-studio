@@ -4,7 +4,7 @@
 
 ## 身份与作品
 
-- POST /auth/register、/auth/login {username,password} 返回 {id,username}，用户名 2–64 字符，密码 10–128 字符。GET /auth/me 返回同结构，POST /auth/logout 返回 204。
+- POST /auth/register、/auth/login {username,password} 返回 {id,username}，管理员额外返回 is_admin=true。用户名 2–64 字符，密码 10–128 字符。GET /auth/me 返回同结构，POST /auth/logout 返回 204。
 - GET /works，POST /works {title,outline?}，GET W，PUT W {title,outline,version} 返回 {id,title,outline,version,created_at,updated_at,is_owner}。DELETE W。
 - GET W/readers、POST W/readers {username}、DELETE W/readers/{user_id} 由作者管理，读者资料为 {id,username}。GET /works 包含已获授权的作品，is_owner=false 表示仅可读取作品、章节、版本、批注、统计、世界观、关系和导出文件。AI 和写操作仅限作者。
 - GET W/volumes，POST W/volumes {title,outline?,position?}，PUT W/volumes/{id} {title,outline,position,version} 返回 {id,title,outline,position,version}。DELETE 空卷。
@@ -13,6 +13,13 @@
 - GET C/comments，POST C/comments {text,quote?,version:当前章节版本}，PUT C/comments/{id} {resolved:boolean} 返回 {id,text,quote,version,resolved,created_at}。DELETE C/comments/{id}。
 - GET W/stats 返回 {word_count,chapter_count,volume_count}。GET C/export?format=md|docx 下载。POST W/import，multipart 表单 file (.md 或 .docx)，可选 volume_id，返回新章节详情。文件上限 4 MiB，DOCX 解压上限 16 MiB。Markdown 使用 UTF-8，仅允许下划线 HTML 标签。DOCX 仅处理正文段落及常用标题、引用和列表样式，复杂布局、图片、表格、嵌套及自定义编号可能丢失。
 - TipTap 文档支持 doc、paragraph、heading（1–6）、blockquote、bulletList、orderedList、listItem、horizontalRule、hardBreak、text，文本格式支持 bold、italic、underline、strike。
+
+## 工作室配置
+
+- GET /setup/status 返回 {available}。POST /setup/admin {username,password,token} 使用部署初始化令牌创建首位管理员，或验证已有账户密码后提升权限。已有管理员时返回 409。
+- GET /admin/model-settings 仅管理员可访问，返回 version、writable、source、chat、embedding。服务信息包含 url、model、has_key。聊天另含 max_tokens 和 stream_usage，向量另含 revision。密钥不会返回。
+- PUT /admin/model-settings 接收 {version,chat,embedding}。服务字段包含 url、model、key、clear_key，key 留空会保留原密钥。修改地址时必须重新填写或明确删除密钥。版本冲突返回 409。
+- POST /admin/model-settings/test 接收 {kind,settings,confirm_external:true}。kind 为 chat 或 embedding，settings 与保存请求同结构。测试会向服务发送固定文本，可能产生费用。测试不会保存配置。
 
 ## 世界观和剧情
 

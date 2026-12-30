@@ -7,6 +7,7 @@ from threading import Event, Thread
 
 from sqlalchemy import or_, select, text
 
+from app import model_settings
 from app.db import SessionLocal, engine
 from app.models import now
 
@@ -18,6 +19,11 @@ LOCK_ID = 72819342
 
 
 def tick():
+    with model_settings.use(model_settings.load()):
+        tick_with_settings()
+
+
+def tick_with_settings():
     settings = provider.embedding_config()
     if not settings:
         return

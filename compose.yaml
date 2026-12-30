@@ -1,7 +1,7 @@
 name: narrative-studio
 x-server: &server
   build: .
-  image: narrative-studio:local
+  image: ${STUDIO_IMAGE:-narrative-studio:local}
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
@@ -14,6 +14,8 @@ x-server: &server
   environment:
     STUDIO_DATABASE_URL: postgresql+psycopg://studio_runtime:${STUDIO_RUNTIME_PASSWORD:?required}@db:5432/narrative
     STUDIO_SECURE_COOKIE: ${STUDIO_SECURE_COOKIE:-1}
+    STUDIO_SETTINGS_KEY: ${STUDIO_SETTINGS_KEY:-}
+    STUDIO_SETUP_TOKEN: ${STUDIO_SETUP_TOKEN:-}
     STUDIO_AUTH_REQUESTS_PER_MINUTE: ${STUDIO_AUTH_REQUESTS_PER_MINUTE:-120}
     STUDIO_LLM_BASE_URL: ${STUDIO_LLM_BASE_URL:-}
     STUDIO_LLM_API_KEY: ${STUDIO_LLM_API_KEY:-}

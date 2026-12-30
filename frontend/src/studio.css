@@ -450,3 +450,10 @@ dialog::backdrop { background: #17383d66; backdrop-filter: blur(2px); }
 .markdownOutput table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .markdownOutput th, .markdownOutput td { border: 1px solid var(--line); padding: 5px 8px; }
 .markdownOutput a { display: inline; color: var(--green); text-decoration: underline; padding: 0; }
+
+.modelSettingsDialog { width: min(580px, 94vw); }
+.modelSettingsDialog > p { margin-top: 12px; }
+.settingsTabs, .settingsActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settingsTabs { margin-top: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.settingsGuide { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding-left: 22px; color: var(--muted); }
+.settingsActions { justify-content: flex-end; }

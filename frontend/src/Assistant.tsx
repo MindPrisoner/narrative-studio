@@ -87,7 +87,7 @@ async function stream(path: string, signal: AbortSignal, update: (data: Run | { 
 }
 
 export function Assistant({ path, chapter, chapters, updated, reviewSelection, quickRole, openChapter, memoryText,
-  compact = false, prepare, guard, initialPrompt }: {
+  compact = false, prepare, guard, initialPrompt, openSettings, settingsEpoch = 0 }: {
   path: string; chapter?: Chapter; chapters: ChapterSummary[]; updated: (id: number) => Promise<void>; reviewSelection?: string; quickRole?: QuickRole
   openChapter: (id: number) => void
   memoryText?: string
@@ -95,6 +95,8 @@ export function Assistant({ path, chapter, chapters, updated, reviewSelection, q
   compact?: boolean
   prepare?: () => Promise<boolean>
   guard?: (action: () => Promise<void>) => Promise<void>
+  openSettings?: () => void
+  settingsEpoch?: number
 }) {
   const endpoint = path + '/ai'
   const [config, setConfig] = useState<Config>()
@@ -127,6 +129,7 @@ export function Assistant({ path, chapter, chapters, updated, reviewSelection, q
   const visibleRuns = runs.filter(run => (!thread || run.thread_id === thread) &&
     (!compact || allRuns || !chapter || run.chapter_id === chapter.id))
   const running = useRef(new Map<number, AbortController>())
+  const previousSettings = useRef(settingsEpoch)
   const local = ['memory', 'consistency', 'storyboard']
   const external = !!config?.model && (!local.includes(role) || useModel)
   function taskValues(values: FormData) {
@@ -193,6 +196,13 @@ export function Assistant({ path, chapter, chapters, updated, reviewSelection, q
     const controllers = running.current
     return () => { controllers.forEach(c => c.abort()) }
   }, [endpoint])
+  useEffect(() => {
+    if (previousSettings.current === settingsEpoch) return
+    previousSettings.current = settingsEpoch
+    setPreview(undefined)
+    setPreviewSignature('')
+    api<Config>(endpoint + '/config').then(setConfig).catch(e => setError(message(e)))
+  }, [endpoint, settingsEpoch])
   async function start(run: Run) {
     const controller = new AbortController()
     running.current.set(run.id, controller)
@@ -225,7 +235,9 @@ export function Assistant({ path, chapter, chapters, updated, reviewSelection, q
   return <section className={'section assistant' + (compact ? ' assistantCompact' : '')}>
     {!compact && <header className="sectionHead"><div><span className="eyebrow">CREATIVE ASSISTANT</span><h1>创作助手</h1>
       <p className="subtle">围绕作品资料开展创作任务，审阅建议后再写入。</p></div>
+      {openSettings && <button className="secondary" onClick={openSettings}>模型配置向导</button>}
       <button className="secondary" onClick={() => load().catch(e => setError(message(e)))}><RefreshCw />刷新状态</button></header>}
+    {compact && openSettings && <button className="secondary" onClick={openSettings}>模型配置向导</button>}
     {!compact && <nav>{Object.entries({ runs: '任务', search: '检索', memories: '长期记忆', indexes: '向量索引' }).map(([key, label]) =>
       <button key={key} className={key === view ? 'active' : ''} onClick={() => {
         setView(key)
@@ -384,7 +396,7 @@ export function Assistant({ path, chapter, chapters, updated, reviewSelection, q
             } 字符，含提示模板。实际 Token 以服务报告为准。规则检查详情保留在本地。</small>
           </>}
         </div>}
-        {!config?.model && <small>本地模式支持一致性检查、长期记忆与分镜提取。</small>}
+        {!config?.model && <small>本地模式支持一致性检查、长期记忆与分镜提取。{!openSettings && ' 需要模型时请联系工作室管理员。'}</small>}
         {external && config?.max_output_tokens && <small>单次模型请求输出上限 {config.max_output_tokens.toLocaleString()} Token，实际用量取决于服务商。</small>}
       </Form>
       <div className="listHeading"><h2>任务记录</h2><span>{visibleRuns.length} 条</span></div>

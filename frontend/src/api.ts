@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
 
-export interface User { id: number; username: string }
+export interface User { id: number; username: string; is_admin?: boolean }
 export interface Work { is_owner: boolean; id: number; title: string; outline: string; version: number }
 export interface Volume extends Work { position: number }
 export interface ChapterSummary {

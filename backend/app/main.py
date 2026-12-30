@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from . import ai, auth, sharing, throttle, works, world
+from . import admin, ai, auth, model_settings, sharing, throttle, works, world
 from .ai.index_worker import start_worker
 from .db import engine
 from .request_size import RequestSizeLimit
@@ -48,7 +48,11 @@ async def validation_error(request: Request, exc: RequestValidationError):
 async def protect_requests(request: Request, call_next):
     if request.method not in {"GET", "HEAD", "OPTIONS"} and request.headers.get("X-Studio") != "1":
         return JSONResponse({"detail": "缺少请求标识"}, 403)
-    if request.method == "POST" and request.url.path in {"/api/auth/login", "/api/auth/register"}:
+    if request.method == "POST" and request.url.path in {
+        "/api/auth/login",
+        "/api/auth/register",
+        "/api/setup/admin",
+    }:
         address = request.client.host if request.client else "unknown"
         try:
             allowed = await run_in_threadpool(throttle.allow_auth_request, address)
@@ -58,7 +62,15 @@ async def protect_requests(request: Request, call_next):
             return JSONResponse(
                 {"detail": "请求过于频繁，请稍后重试"}, 429, headers={"Retry-After": "60"}
             )
-    response = await call_next(request)
+    if request.url.path.startswith("/api/works/") and "/ai/" in request.url.path:
+        try:
+            values = await run_in_threadpool(model_settings.load)
+        except (model_settings.SettingsUnavailable, SQLAlchemyError):
+            return JSONResponse({"detail": "模型配置不可用，请联系管理员"}, 503)
+        with model_settings.use(values):
+            response = await call_next(request)
+    else:
+        response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
@@ -83,7 +95,7 @@ def health():
     return {"status": "ok", "version": app.version}
 
 
-for module in (auth, works, world, sharing, ai):
+for module in (auth, admin, works, world, sharing, ai):
     app.include_router(module.router, prefix="/api")
 
 static = Path(os.getenv("STUDIO_STATIC_DIR", Path(__file__).resolve().parents[2] / "frontend/dist"))

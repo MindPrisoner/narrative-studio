@@ -7,6 +7,7 @@
 浏览器通过同源 API 与 FastAPI 通信。React 和 TypeScript 管理工作区，TipTap 负责正文，Cytoscape 绘制关系图。Vite 打包产物由 FastAPI 提供。编辑器、图谱与助手分包加载。生产服务使用一个进程，常规 SQLAlchemy 会话由请求依赖管理。持久状态存入 PostgreSQL，查询和写入经作品权限校验。
 
 - auth 负责 Argon2 密码和七天会话。登录令牌只以摘要入库。Cookie 默认 Secure、HttpOnly、SameSite Strict。写请求需自定义请求头，接口禁用跨域和缓存。
+- admin 提供首位管理员初始化和网页模型配置。model_settings 使用 pgcrypto 加密保存实例配置，密钥由部署环境单独提供。未保存网页配置时继续读取环境变量。任务启动时固定配置快照，避免运行期间更换外发目的地。
 - works 负责目录、文稿、历史与批注。documents 限制可导入节点并负责 MD/DOCX 转换。sharing 允许作者给已有账户授予阅读权限，读者可导出和查看历史。
 - world 统一管理可扩展条目和关系。状态、地点、知识、伏笔、场景与镜头均可关联章节。世界时间和叙事顺序分别排序。地图是经纬度网格。
 - ai 通过 LangGraph 组装上下文，协调角色和剧情分析，执行规则检查和检索。模型只能获得检索和工作流提供的文本。SSE 传输状态和增量，数据库保存任务记录与人工审批。见 [AI 文档](ai.md)。

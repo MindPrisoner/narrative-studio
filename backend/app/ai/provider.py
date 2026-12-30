@@ -9,13 +9,15 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from app import model_settings
+
 usage_sink: ContextVar[dict | None] = ContextVar("usage_sink", default=None)
 
 
 def output_limit() -> int:
     """Maximum requested completion tokens per model call."""
     try:
-        value = int(os.getenv("STUDIO_LLM_MAX_TOKENS", "8192"))
+        value = int(model_settings.current()["STUDIO_LLM_MAX_TOKENS"])
     except ValueError:
         value = 8192
     return min(16384, max(128, value))
@@ -56,9 +58,10 @@ def endpoint(value: str, *, internal_embedding: bool = False) -> str | None:
 
 
 def embedding_config() -> dict:
-    base = endpoint(os.getenv("STUDIO_EMBEDDING_BASE_URL", ""), internal_embedding=True)
-    model = os.getenv("STUDIO_EMBEDDING_MODEL", "").strip()
-    revision = os.getenv("STUDIO_EMBEDDING_REVISION", "").strip()
+    values = model_settings.current()
+    base = endpoint(values["STUDIO_EMBEDDING_BASE_URL"], internal_embedding=True)
+    model = values["STUDIO_EMBEDDING_MODEL"]
+    revision = values["STUDIO_EMBEDDING_REVISION"]
     return (
         {"endpoint": base, "model": model, "revision": revision}
         if base and model and revision
@@ -67,8 +70,9 @@ def embedding_config() -> dict:
 
 
 def config() -> dict:
-    base = endpoint(os.getenv("STUDIO_LLM_BASE_URL", ""))
-    model = os.getenv("STUDIO_LLM_MODEL", "").strip()
+    values = model_settings.current()
+    base = endpoint(values["STUDIO_LLM_BASE_URL"])
+    model = values["STUDIO_LLM_MODEL"]
     embedding = embedding_config()
     return {
         "model": model if base and model else None,
@@ -80,7 +84,7 @@ def config() -> dict:
 
 
 def client(key_variable: str = "STUDIO_LLM_API_KEY") -> httpx.Client:
-    key = os.getenv(key_variable)
+    key = model_settings.current().get(key_variable)
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     return httpx.Client(headers=headers, timeout=httpx.Timeout(60.0, connect=8.0), trust_env=False)
 
@@ -129,7 +133,7 @@ def chat(messages: list[dict]):
         "stream": True,
         "max_tokens": output_limit(),
     }
-    if os.getenv("STUDIO_LLM_STREAM_USAGE", "1") == "1":
+    if model_settings.current()["STUDIO_LLM_STREAM_USAGE"] == "1":
         payload["stream_options"] = {"include_usage": True}
     with (
         client() as http,

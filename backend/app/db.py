@@ -18,6 +18,7 @@ engine = create_engine(
     pool_size=5,
     max_overflow=5,
     pool_timeout=10,
+    hide_parameters=True,
 )
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 

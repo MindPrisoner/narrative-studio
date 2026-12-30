@@ -1,5 +1,5 @@
 from alembic import context
-from app import models, sharing, throttle  # noqa: F401
+from app import model_settings, models, sharing, throttle  # noqa: F401
 from app.ai import models as ai_models  # noqa: F401
 from app.db import Base, engine
 
