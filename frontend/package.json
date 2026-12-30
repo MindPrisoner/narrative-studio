@@ -1,0 +1,28 @@
+{
+  "name": "narrative-studio",
+  "private": true,
+  "version": "0.5.4",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/collect-licenses.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/starter-kit": "^3.0.0",
+    "cytoscape": "^3.33.0",
+    "lucide-react": "^0.544.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.7"
+  }
+}

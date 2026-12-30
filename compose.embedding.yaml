@@ -1,0 +1,33 @@
+services:
+  web:
+    environment:
+      STUDIO_EMBEDDING_BASE_URL: http://embedding:8080/v1
+      STUDIO_EMBEDDING_INTERNAL_HTTP: "1"
+      STUDIO_EMBEDDING_MODEL: Qwen/Qwen3-Embedding-0.6B
+      STUDIO_EMBEDDING_REVISION: ${STUDIO_EMBEDDING_REVISION:?required}
+      STUDIO_EMBEDDING_API_KEY: ""
+  embedding:
+    build:
+      context: .
+      dockerfile: Dockerfile.embedding
+    image: narrative-studio-embedding:local
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=128m"]
+    mem_limit: 6g
+    pids_limit: 128
+    volumes:
+      - type: bind
+        source: ${STUDIO_EMBEDDING_MODEL_DIR:?required}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      start_period: 180s
+      retries: 5
+    restart: unless-stopped

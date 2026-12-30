@@ -1,0 +1,64 @@
+name: narrative-studio
+x-server: &server
+  build: .
+  image: narrative-studio:local
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
+  pids_limit: 128
+  mem_limit: 768m
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+  environment:
+    STUDIO_DATABASE_URL: postgresql+psycopg://studio_runtime:${STUDIO_RUNTIME_PASSWORD:?required}@db:5432/narrative
+    STUDIO_SECURE_COOKIE: ${STUDIO_SECURE_COOKIE:-1}
+    STUDIO_AUTH_REQUESTS_PER_MINUTE: ${STUDIO_AUTH_REQUESTS_PER_MINUTE:-120}
+    STUDIO_LLM_BASE_URL: ${STUDIO_LLM_BASE_URL:-}
+    STUDIO_LLM_API_KEY: ${STUDIO_LLM_API_KEY:-}
+    STUDIO_LLM_MODEL: ${STUDIO_LLM_MODEL:-}
+    STUDIO_LLM_MAX_TOKENS: ${STUDIO_LLM_MAX_TOKENS:-8192}
+    STUDIO_LLM_STREAM_USAGE: ${STUDIO_LLM_STREAM_USAGE:-1}
+    STUDIO_AI_CONCURRENCY: ${STUDIO_AI_CONCURRENCY:-2}
+    STUDIO_EMBEDDING_BASE_URL: ${STUDIO_EMBEDDING_BASE_URL:-}
+    STUDIO_EMBEDDING_MODEL: ${STUDIO_EMBEDDING_MODEL:-}
+    STUDIO_EMBEDDING_REVISION: ${STUDIO_EMBEDDING_REVISION:-}
+    STUDIO_EMBEDDING_API_KEY: ${STUDIO_EMBEDDING_API_KEY:-}
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: narrative
+      POSTGRES_DB: narrative
+      POSTGRES_PASSWORD: ${STUDIO_DB_PASSWORD:?required}
+      STUDIO_RUNTIME_PASSWORD: ${STUDIO_RUNTIME_PASSWORD:?required}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./scripts/init-runtime.sh:/docker-entrypoint-initdb.d/10-runtime.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "narrative", "-d", "narrative"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *server
+    environment:
+      STUDIO_DATABASE_URL: postgresql+psycopg://narrative:${STUDIO_DB_PASSWORD:?required}@db:5432/narrative
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    <<: *server
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:${STUDIO_PORT:-18080}:8000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+volumes:
+  data:
