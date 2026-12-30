@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   container:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -20,7 +20,7 @@ jobs:
       - name: Verify bundled licenses
         run: docker run --rm --network none --entrypoint python narrative-studio:ci -c "from pathlib import Path; assert Path('/app/static/THIRD_PARTY_LICENSES.txt').is_file()"
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: pgvector/pgvector:pg16
